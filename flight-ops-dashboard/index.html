@@ -1,0 +1,957 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flight Ops Dashboard</title>
+<script src="data.js"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --page:            #f9f9f7;
+    --surface-1:       #fcfcfb;
+    --text-primary:    #0b0b0b;
+    --text-secondary:  #52514e;
+    --text-muted:      #898781;
+    --grid:            #e1e0d9;
+    --baseline:        #c3c2b7;
+    --border:          rgba(11,11,11,0.10);
+    --success:         #006300;
+
+    --series-1: #2a78d6; /* Aurora Air   */
+    --series-2: #eb6834; /* Cobalt Airlines */
+    --series-3: #1baf7a; /* Falcon Express  */
+    --series-4: #eda100; /* Meridian Air    */
+    --series-5: #e87ba4; /* Skyline Airways */
+    --series-6: #008300; /* Vantage Air     */
+
+    --seq-100: #cde2fb; --seq-150: #b7d3f6; --seq-200: #9ec5f4; --seq-250: #86b6ef;
+    --seq-300: #6da7ec; --seq-350: #5598e7; --seq-400: #3987e5; --seq-450: #2a78d6;
+    --seq-500: #256abf; --seq-550: #1c5cab; --seq-600: #184f95; --seq-650: #104281;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --page:            #0d0d0d;
+      --surface-1:       #1a1a19;
+      --text-primary:    #ffffff;
+      --text-secondary:  #c3c2b7;
+      --text-muted:      #898781;
+      --grid:            #2c2c2a;
+      --baseline:        #383835;
+      --border:          rgba(255,255,255,0.10);
+      --success:         #0ca30c;
+
+      --series-1: #3987e5;
+      --series-2: #d95926;
+      --series-3: #199e70;
+      --series-4: #c98500;
+      --series-5: #d55181;
+      --series-6: #008300;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page:            #0d0d0d;
+    --surface-1:       #1a1a19;
+    --text-primary:    #ffffff;
+    --text-secondary:  #c3c2b7;
+    --text-muted:      #898781;
+    --grid:            #2c2c2a;
+    --baseline:        #383835;
+    --border:          rgba(255,255,255,0.10);
+    --success:         #0ca30c;
+
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --series-4: #c98500;
+    --series-5: #d55181;
+    --series-6: #008300;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--page);
+    color: var(--text-primary);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { padding: 24px 20px 64px; }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+
+  header.top {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 16px; margin-bottom: 20px; flex-wrap: wrap;
+  }
+  header.top h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  header.top p { margin: 0; color: var(--text-secondary); font-size: 13.5px; max-width: 56ch; }
+
+  .theme-toggle {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--surface-1); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 10px; font-size: 12.5px;
+    color: var(--text-secondary); cursor: pointer; white-space: nowrap;
+  }
+  .theme-toggle:hover { color: var(--text-primary); }
+
+  /* filter row */
+  .filters {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin-bottom: 18px; padding: 10px 12px;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px;
+  }
+  .filters label { font-size: 12px; color: var(--text-muted); margin-right: 2px; }
+  .filters select {
+    font: inherit; font-size: 13px; color: var(--text-primary);
+    background: var(--page); border: 1px solid var(--border); border-radius: 6px;
+    padding: 5px 8px;
+  }
+  .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+  .segmented button {
+    font: inherit; font-size: 12.5px; color: var(--text-secondary);
+    background: var(--page); border: none; padding: 6px 11px; cursor: pointer;
+    border-right: 1px solid var(--border);
+  }
+  .segmented button:last-child { border-right: none; }
+  .segmented button.active { background: var(--series-1); color: #fff; }
+  .filters .spacer { flex: 1; }
+  .filters .count { font-size: 12px; color: var(--text-muted); }
+
+  /* stat tiles */
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+  @media (max-width: 820px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+  .tile {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .tile .label { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+  .tile .row { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+  .tile .value { font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+  .tile svg.spark { display: block; }
+
+  /* chart cards */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px 16px 12px; margin-bottom: 12px; position: relative;
+  }
+  .card h2 { font-size: 14px; margin: 0 0 2px; font-weight: 600; }
+  .card .sub { font-size: 12px; color: var(--text-muted); margin: 0 0 10px; }
+  .card svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+  .grid.g2 { grid-column: span 1; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 8px 2px 0; }
+  .legend .item { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+  .legend .swatch { width: 10px; height: 10px; border-radius: 2.5px; flex: none; }
+
+  .bar-fill { transition: opacity .12s ease; }
+  .hit { cursor: pointer; }
+
+  .axis-label { fill: var(--text-muted); font-size: 10.5px; }
+  .val-label { fill: var(--text-secondary); font-size: 10.5px; font-weight: 600; }
+  .grid-line { stroke: var(--grid); stroke-width: 1; }
+  .baseline { stroke: var(--baseline); stroke-width: 1; }
+
+  /* tooltip */
+  #tooltip {
+    position: fixed; pointer-events: none; z-index: 50;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; font-size: 12px; color: var(--text-secondary);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+    opacity: 0; transform: translateY(2px); transition: opacity .08s ease;
+    max-width: 240px;
+  }
+  #tooltip.show { opacity: 1; }
+  #tooltip .tt-title { color: var(--text-primary); font-weight: 600; margin-bottom: 4px; }
+  #tooltip .tt-row { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  #tooltip .tt-key { width: 10px; height: 2px; border-radius: 1px; flex: none; }
+  #tooltip .tt-val { color: var(--text-primary); font-weight: 600; margin-left: auto; padding-left: 10px; }
+
+  /* table */
+  table.data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.data-table th, table.data-table td {
+    text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border);
+  }
+  table.data-table th {
+    color: var(--text-muted); font-weight: 600; font-size: 11px;
+    text-transform: uppercase; letter-spacing: .03em; cursor: pointer; user-select: none;
+  }
+  table.data-table th.num, table.data-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.data-table tbody tr:hover { background: var(--page); }
+  table.data-table th .arrow { color: var(--text-muted); font-size: 10px; margin-left: 3px; }
+
+  footer.foot { margin-top: 22px; font-size: 11.5px; color: var(--text-muted); text-align: center; }
+  footer.foot a { color: inherit; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <h1>Flight Ops Dashboard</h1>
+      <p>A synthetic year of flight operations across 6 carriers and 12 airports — on-time performance, delay drivers, and route volume, all filterable below.</p>
+    </div>
+    <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color theme">
+      <span id="themeIcon">&#9789;</span> <span id="themeLabel">Auto</span>
+    </button>
+  </header>
+
+  <div class="filters">
+    <label for="airlineSelect">Carrier</label>
+    <select id="airlineSelect"></select>
+
+    <label>Period</label>
+    <div class="segmented" id="quarterSeg"></div>
+
+    <div class="spacer"></div>
+    <span class="count" id="filterCount"></span>
+  </div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>On-time rate by month</h2>
+      <p class="sub">Share of flights departing within 15 minutes of schedule</p>
+      <svg id="chartTrend" viewBox="0 0 520 220" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+    <div class="card">
+      <h2>Flight volume by month</h2>
+      <p class="sub">Scheduled departures per month</p>
+      <svg id="chartVolume" viewBox="0 0 520 220" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Avg departure delay by carrier</h2>
+      <p class="sub">Minutes late on average, all carriers &middot; selected carrier highlighted</p>
+      <svg id="chartAirline" viewBox="0 0 520 240" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+    <div class="card">
+      <h2>On-time rate by day of week</h2>
+      <p class="sub">Monday through Sunday</p>
+      <svg id="chartDow" viewBox="0 0 520 220" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Avg departure delay — day of week &times; time of day</h2>
+    <p class="sub">Minutes late on average, lighter is better</p>
+    <svg id="chartHeat" viewBox="0 0 1000 260" preserveAspectRatio="xMidYMid meet"></svg>
+  </div>
+
+  <div class="card">
+    <h2>Top routes</h2>
+    <p class="sub">Busiest origin&ndash;destination pairs in the filtered period</p>
+    <table class="data-table" id="routesTable">
+      <thead>
+        <tr>
+          <th data-key="route">Route</th>
+          <th data-key="flights" class="num">Flights <span class="arrow"></span></th>
+          <th data-key="avgDelay" class="num">Avg delay (min)</th>
+          <th data-key="onTime" class="num">On-time %</th>
+          <th data-key="distance" class="num">Distance (mi)</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <footer class="foot">Synthetic data, generated with <code>generate_data.py</code> (seed fixed for reproducibility) &middot; a companion piece to the Power BI dashboards in this repo.</footer>
+</div>
+
+<div id="tooltip" role="tooltip"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- data prep ----------
+  var RAW = window.FLIGHT_DATA;
+  var AIRLINES = RAW.airlines;
+  var AIRPORTS = RAW.airports;
+  var SERIES_VARS = ["--series-1","--series-2","--series-3","--series-4","--series-5","--series-6"];
+  var ON_TIME_MAX = RAW.meta.onTimeThresholdMin;
+
+  var DOW_LABELS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  var HOUR_BUCKETS = [
+    { label: "Night",     hours: [0,1,2,3,4,5] },
+    { label: "Morning",   hours: [6,7,8,9] },
+    { label: "Midday",    hours: [10,11,12,13,14] },
+    { label: "Afternoon", hours: [15,16,17,18] },
+    { label: "Evening",   hours: [19,20,21,22,23] }
+  ];
+
+  function bucketOfHour(h) {
+    for (var i = 0; i < HOUR_BUCKETS.length; i++) {
+      if (HOUR_BUCKETS[i].hours.indexOf(h) !== -1) return i;
+    }
+    return 0;
+  }
+
+  // Parse "YYYY-MM-DD" without timezone surprises.
+  function dowMonFirst(dateStr) {
+    var p = dateStr.split("-");
+    var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+    return (d.getUTCDay() + 6) % 7; // 0=Mon .. 6=Sun
+  }
+
+  var FLIGHTS = RAW.rows.map(function (r) {
+    var month = +r[0].slice(5, 7);
+    return {
+      date: r[0], month: month, dow: dowMonFirst(r[0]),
+      airline: r[1], origin: r[2], dest: r[3], hour: r[4],
+      depDelay: r[5], arrDelay: r[6], cancelled: r[7] === 1, distance: r[8]
+    };
+  });
+
+  var QUARTERS = {
+    all: null,
+    Q1: [1,2,3], Q2: [4,5,6], Q3: [7,8,9], Q4: [10,11,12]
+  };
+
+  var state = { airline: "all", quarter: "all" };
+
+  // ---------- helpers ----------
+  function mean(arr) { return arr.length ? arr.reduce(function (a,b) { return a+b; }, 0) / arr.length : 0; }
+  function fmt1(n) { return (Math.round(n * 10) / 10).toLocaleString(); }
+  function fmtPct(n) { return (Math.round(n * 1000) / 10) + "%"; }
+  function fmtInt(n) { return Math.round(n).toLocaleString(); }
+  function seriesColor(i) { return getComputedStyle(document.documentElement).getPropertyValue(SERIES_VARS[i % SERIES_VARS.length]).trim(); }
+  function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  var svgNS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs) {
+    var e = document.createElementNS(svgNS, tag);
+    if (attrs) for (var k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  }
+
+  function applyFilters() {
+    var q = QUARTERS[state.quarter];
+    return FLIGHTS.filter(function (f) {
+      if (state.airline !== "all" && f.airline !== +state.airline) return false;
+      if (q && q.indexOf(f.month) === -1) return false;
+      return true;
+    });
+  }
+
+  // Airline-filter-only set (full year), used for chart that always compares all carriers.
+  function applyAirlineOnly() {
+    return FLIGHTS.filter(function (f) {
+      return state.airline === "all" || f.airline === +state.airline;
+    });
+  }
+
+  // ---------- tooltip ----------
+  var tt = document.getElementById("tooltip");
+  function showTooltip(x, y, title, rows) {
+    tt.innerHTML = "";
+    var t = document.createElement("div");
+    t.className = "tt-title";
+    t.textContent = title;
+    tt.appendChild(t);
+    rows.forEach(function (r) {
+      var row = document.createElement("div");
+      row.className = "tt-row";
+      if (r.color) {
+        var key = document.createElement("span");
+        key.className = "tt-key";
+        key.style.background = r.color;
+        row.appendChild(key);
+      }
+      var label = document.createElement("span");
+      label.textContent = r.label;
+      row.appendChild(label);
+      var val = document.createElement("span");
+      val.className = "tt-val";
+      val.textContent = r.value;
+      row.appendChild(val);
+      tt.appendChild(row);
+    });
+    tt.classList.add("show");
+    positionTooltip(x, y);
+  }
+  function positionTooltip(x, y) {
+    var pad = 14;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var rect = tt.getBoundingClientRect();
+    var left = x + pad, top = y + pad;
+    if (left + rect.width > vw - 8) left = x - rect.width - pad;
+    if (top + rect.height > vh - 8) top = y - rect.height - pad;
+    tt.style.left = Math.max(8, left) + "px";
+    tt.style.top = Math.max(8, top) + "px";
+  }
+  function hideTooltip() { tt.classList.remove("show"); }
+
+  function wireHit(node, onEnter) {
+    node.classList.add("hit");
+    node.addEventListener("pointermove", function (ev) {
+      var d = onEnter();
+      showTooltip(ev.clientX, ev.clientY, d.title, d.rows);
+    });
+    node.addEventListener("pointerleave", hideTooltip);
+    node.addEventListener("focus", function (ev) {
+      var r = node.getBoundingClientRect();
+      var d = onEnter();
+      showTooltip(r.left + r.width / 2, r.top, d.title, d.rows);
+    });
+    node.addEventListener("blur", hideTooltip);
+  }
+
+  // ---------- chart: line (monthly on-time rate) ----------
+  var MONTH_LABELS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+  function monthlyAgg(rows) {
+    var byMonth = [];
+    for (var m = 1; m <= 12; m++) {
+      var inMonth = rows.filter(function (f) { return f.month === m; });
+      var flown = inMonth.filter(function (f) { return !f.cancelled; });
+      var onTime = flown.length ? flown.filter(function (f) { return f.depDelay <= ON_TIME_MAX; }).length / flown.length : null;
+      byMonth.push({ month: m, volume: inMonth.length, onTime: onTime });
+    }
+    return byMonth;
+  }
+
+  function renderTrend(svg, data) {
+    svg.innerHTML = "";
+    var W = 520, H = 220, padL = 34, padR = 12, padT = 14, padB = 26;
+    var innerW = W - padL - padR, innerH = H - padT - padB;
+    var xs = data.map(function (_, i) { return padL + innerW * i / (data.length - 1); });
+    var maxY = 1;
+    function y(v) { return padT + innerH * (1 - v / maxY); }
+
+    // gridlines at 0/25/50/75/100%
+    [0, .25, .5, .75, 1].forEach(function (t) {
+      var gy = y(t);
+      svg.appendChild(el("line", { x1: padL, x2: W - padR, y1: gy, y2: gy, class: t === 0 ? "baseline" : "grid-line" }));
+      var lbl = el("text", { x: padL - 6, y: gy + 3, class: "axis-label", "text-anchor": "end" });
+      lbl.textContent = Math.round(t * 100) + "%";
+      svg.appendChild(lbl);
+    });
+
+    var pts = data.map(function (d, i) { return xs[i] + "," + y(d.onTime == null ? 0 : d.onTime); });
+    var path = el("polyline", {
+      points: pts.join(" "), fill: "none", stroke: "var(--series-1)", "stroke-width": 2,
+      "stroke-linejoin": "round", "stroke-linecap": "round"
+    });
+    svg.appendChild(path);
+
+    data.forEach(function (d, i) {
+      var cx = xs[i], cy = y(d.onTime == null ? 0 : d.onTime);
+      var isLast = i === data.length - 1;
+      var r = el("circle", { cx: cx, cy: cy, r: 4, fill: "var(--series-1)", stroke: "var(--surface-1)", "stroke-width": 2 });
+      svg.appendChild(r);
+      var hitArea = el("circle", { cx: cx, cy: cy, r: 13, fill: "transparent" });
+      hitArea.setAttribute("tabindex", "0");
+      wireHit(hitArea, function () {
+        return {
+          title: MONTH_LABELS[d.month - 1],
+          rows: [
+            { color: "var(--series-1)", label: "On-time rate", value: d.onTime == null ? "n/a" : fmtPct(d.onTime) },
+            { label: "Flights", value: fmtInt(d.volume) }
+          ]
+        };
+      });
+      svg.appendChild(hitArea);
+      if (isLast && d.onTime != null) {
+        var lbl = el("text", { x: cx, y: cy - 10, class: "val-label", "text-anchor": "end" });
+        lbl.textContent = fmtPct(d.onTime);
+        svg.appendChild(lbl);
+      }
+      if (i % 2 === 0 || data.length <= 6) {
+        var xlbl = el("text", { x: cx, y: H - 6, class: "axis-label", "text-anchor": "middle" });
+        xlbl.textContent = MONTH_LABELS[d.month - 1];
+        svg.appendChild(xlbl);
+      }
+    });
+  }
+
+  function renderVolume(svg, data) {
+    svg.innerHTML = "";
+    var W = 520, H = 220, padL = 34, padR = 12, padT = 14, padB = 26;
+    var innerW = W - padL - padR, innerH = H - padT - padB;
+    var maxV = Math.max.apply(null, data.map(function (d) { return d.volume; })) || 1;
+    var niceMax = Math.max(100, Math.ceil(maxV / 100) * 100);
+    var n = data.length;
+    var slot = innerW / n;
+    var barW = Math.min(24, slot * 0.6);
+
+    [0, .25, .5, .75, 1].forEach(function (t) {
+      var gy = padT + innerH * (1 - t);
+      svg.appendChild(el("line", { x1: padL, x2: W - padR, y1: gy, y2: gy, class: t === 0 ? "baseline" : "grid-line" }));
+      var lbl = el("text", { x: padL - 6, y: gy + 3, class: "axis-label", "text-anchor": "end" });
+      lbl.textContent = fmtInt(niceMax * t);
+      svg.appendChild(lbl);
+    });
+
+    data.forEach(function (d, i) {
+      var cx = padL + slot * i + slot / 2;
+      var h = innerH * (d.volume / niceMax);
+      var barY = padT + innerH - h;
+      var rect = el("rect", {
+        x: cx - barW / 2, y: barY, width: barW, height: Math.max(h, 1),
+        rx: 4, ry: 4, fill: "var(--series-1)", class: "bar-fill"
+      });
+      svg.appendChild(rect);
+      var hitArea = el("rect", { x: cx - slot / 2, y: padT, width: slot, height: innerH, fill: "transparent" });
+      hitArea.setAttribute("tabindex", "0");
+      wireHit(hitArea, function () {
+        return { title: MONTH_LABELS[d.month - 1], rows: [{ color: "var(--series-1)", label: "Flights", value: fmtInt(d.volume) }] };
+      });
+      svg.appendChild(hitArea);
+      if (i % 2 === 0 || n <= 6) {
+        var xlbl = el("text", { x: cx, y: H - 6, class: "axis-label", "text-anchor": "middle" });
+        xlbl.textContent = MONTH_LABELS[d.month - 1];
+        svg.appendChild(xlbl);
+      }
+    });
+  }
+
+  // ---------- chart: avg delay by airline (horizontal bars, categorical) ----------
+  function airlineAgg(rows) {
+    return AIRLINES.map(function (name, idx) {
+      var flown = rows.filter(function (f) { return f.airline === idx && !f.cancelled; });
+      return { idx: idx, name: name, avgDelay: mean(flown.map(function (f) { return f.depDelay; })), n: flown.length };
+    });
+  }
+
+  function renderAirlineBar(svg, data, highlightIdx) {
+    svg.innerHTML = "";
+    var W = 520, H = 240, padL = 118, padR = 46, padT = 10, padB = 10;
+    var innerW = W - padL - padR, innerH = H - padT - padB;
+    var sorted = data.slice().sort(function (a, b) { return b.avgDelay - a.avgDelay; });
+    var n = sorted.length;
+    var slot = innerH / n;
+    var barH = Math.min(24, slot * 0.62);
+
+    // Diverging scale: domain spans from min(0, lowest) to max(0, highest) so
+    // an "early on average" carrier draws left of the zero baseline instead
+    // of being drawn as if it were a positive delay of the same magnitude.
+    var lo = Math.min(0, Math.min.apply(null, sorted.map(function (d) { return d.avgDelay; })));
+    var hi = Math.max(0, Math.max.apply(null, sorted.map(function (d) { return d.avgDelay; })));
+    if (hi === lo) hi = lo + 1;
+    var span = hi - lo;
+    var zeroX = padL + innerW * (0 - lo) / span;
+
+    svg.appendChild(el("line", { x1: zeroX, x2: zeroX, y1: padT, y2: H - padB, class: "baseline" }));
+
+    sorted.forEach(function (d, i) {
+      var cy = padT + slot * i + slot / 2;
+      var w = innerW * (Math.abs(d.avgDelay) / span);
+      var barX = d.avgDelay >= 0 ? zeroX : zeroX - w;
+      var color = "var(" + SERIES_VARS[d.idx] + ")";
+      var dimmed = highlightIdx != null && highlightIdx !== d.idx;
+      var rect = el("rect", {
+        x: barX, y: cy - barH / 2, width: Math.max(w, 2), height: barH,
+        rx: 4, ry: 4, fill: color, class: "bar-fill", opacity: dimmed ? 0.35 : 1
+      });
+      svg.appendChild(rect);
+
+      var name = el("text", { x: padL - 10, y: cy + 4, class: "axis-label", "text-anchor": "end" });
+      name.textContent = d.name;
+      svg.appendChild(name);
+
+      // Skip the tip label if there's no clear room for it (e.g. a small
+      // negative bar sitting right next to the category name column) —
+      // the value stays reachable via the hover tooltip instead.
+      var labelX = d.avgDelay >= 0 ? barX + w + 8 : barX - 8;
+      if (d.avgDelay >= 0 || labelX > padL + 4) {
+        var val = el("text", {
+          x: labelX, y: cy + 4, class: "val-label",
+          "text-anchor": d.avgDelay >= 0 ? "start" : "end"
+        });
+        val.textContent = fmt1(d.avgDelay) + " min";
+        svg.appendChild(val);
+      }
+
+      var hitArea = el("rect", { x: 0, y: cy - slot / 2, width: W, height: slot, fill: "transparent" });
+      hitArea.setAttribute("tabindex", "0");
+      wireHit(hitArea, function () {
+        return {
+          title: d.name,
+          rows: [
+            { color: color, label: "Avg departure delay", value: fmt1(d.avgDelay) + " min" },
+            { label: "Flights", value: fmtInt(d.n) }
+          ]
+        };
+      });
+      svg.appendChild(hitArea);
+    });
+  }
+
+  // ---------- chart: on-time rate by day of week ----------
+  function dowAgg(rows) {
+    return DOW_LABELS.map(function (label, idx) {
+      var inDow = rows.filter(function (f) { return f.dow === idx; });
+      var flown = inDow.filter(function (f) { return !f.cancelled; });
+      var onTime = flown.length ? flown.filter(function (f) { return f.depDelay <= ON_TIME_MAX; }).length / flown.length : 0;
+      return { idx: idx, label: label, onTime: onTime, n: inDow.length };
+    });
+  }
+
+  function renderDowBar(svg, data) {
+    svg.innerHTML = "";
+    var W = 520, H = 220, padL = 34, padR = 12, padT = 14, padB = 26;
+    var innerW = W - padL - padR, innerH = H - padT - padB;
+    var n = data.length, slot = innerW / n, barW = Math.min(24, slot * 0.55);
+
+    [0, .25, .5, .75, 1].forEach(function (t) {
+      var gy = padT + innerH * (1 - t);
+      svg.appendChild(el("line", { x1: padL, x2: W - padR, y1: gy, y2: gy, class: t === 0 ? "baseline" : "grid-line" }));
+      var lbl = el("text", { x: padL - 6, y: gy + 3, class: "axis-label", "text-anchor": "end" });
+      lbl.textContent = Math.round(t * 100) + "%";
+      svg.appendChild(lbl);
+    });
+
+    data.forEach(function (d, i) {
+      var cx = padL + slot * i + slot / 2;
+      var h = innerH * d.onTime;
+      var barY = padT + innerH - h;
+      var rect = el("rect", { x: cx - barW / 2, y: barY, width: barW, height: Math.max(h, 1), rx: 4, ry: 4, fill: "var(--series-1)", class: "bar-fill" });
+      svg.appendChild(rect);
+      var xlbl = el("text", { x: cx, y: H - 6, class: "axis-label", "text-anchor": "middle" });
+      xlbl.textContent = d.label;
+      svg.appendChild(xlbl);
+      var hitArea = el("rect", { x: cx - slot / 2, y: padT, width: slot, height: innerH, fill: "transparent" });
+      hitArea.setAttribute("tabindex", "0");
+      wireHit(hitArea, function () {
+        return { title: d.label, rows: [{ color: "var(--series-1)", label: "On-time rate", value: fmtPct(d.onTime) }, { label: "Flights", value: fmtInt(d.n) }] };
+      });
+      svg.appendChild(hitArea);
+    });
+  }
+
+  // ---------- chart: heatmap ----------
+  var HEAT_LIGHT = ["#86b6ef", "#6da7ec", "#5598e7", "#2a78d6", "#1c5cab", "#104281"];
+  var HEAT_DARK  = ["#184f95", "#1c5cab", "#256abf", "#2a78d6", "#3987e5", "#5598e7"];
+
+  function heatAgg(rows) {
+    var cells = [];
+    for (var dow = 0; dow < 7; dow++) {
+      for (var b = 0; b < HOUR_BUCKETS.length; b++) {
+        var bucketHours = HOUR_BUCKETS[b].hours;
+        var subset = rows.filter(function (f) { return f.dow === dow && bucketHours.indexOf(f.hour) !== -1 && !f.cancelled; });
+        cells.push({ dow: dow, bucket: b, avgDelay: subset.length ? mean(subset.map(function (f) { return f.depDelay; })) : null, n: subset.length });
+      }
+    }
+    return cells;
+  }
+
+  function currentTheme() {
+    var attr = document.documentElement.getAttribute("data-theme");
+    if (attr) return attr;
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+
+  function heatColor(t) {
+    var steps = currentTheme() === "dark" ? HEAT_DARK : HEAT_LIGHT;
+    var i = Math.max(0, Math.min(steps.length - 1, Math.round(t * (steps.length - 1))));
+    return steps[i];
+  }
+
+  function renderHeat(svg, cells) {
+    svg.innerHTML = "";
+    var W = 1000, H = 260, padL = 74, padR = 130, padT = 16, padB = 30;
+    var innerW = W - padL - padR, innerH = H - padT - padB;
+    var cols = HOUR_BUCKETS.length, rows = 7;
+    var cw = innerW / cols, ch = innerH / rows;
+    var gap = 2;
+
+    var vals = cells.filter(function (c) { return c.avgDelay != null; }).map(function (c) { return c.avgDelay; });
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    if (hi === lo) hi = lo + 1;
+
+    HOUR_BUCKETS.forEach(function (b, i) {
+      var lbl = el("text", { x: padL + cw * i + cw / 2, y: padT - 4, class: "axis-label", "text-anchor": "middle" });
+      lbl.textContent = b.label;
+      svg.appendChild(lbl);
+    });
+    DOW_LABELS.forEach(function (d, i) {
+      var lbl = el("text", { x: padL - 10, y: padT + ch * i + ch / 2 + 4, class: "axis-label", "text-anchor": "end" });
+      lbl.textContent = d;
+      svg.appendChild(lbl);
+    });
+
+    cells.forEach(function (c) {
+      var x = padL + cw * c.bucket, y = padT + ch * c.dow;
+      var t = c.avgDelay == null ? 0 : (c.avgDelay - lo) / (hi - lo);
+      var color = c.avgDelay == null ? "var(--grid)" : heatColor(t);
+      var rect = el("rect", {
+        x: x + gap / 2, y: y + gap / 2, width: cw - gap, height: ch - gap,
+        rx: 4, ry: 4, fill: color
+      });
+      svg.appendChild(rect);
+      var hitArea = el("rect", { x: x, y: y, width: cw, height: ch, fill: "transparent" });
+      hitArea.setAttribute("tabindex", "0");
+      wireHit(hitArea, function () {
+        return {
+          title: DOW_LABELS[c.dow] + " — " + HOUR_BUCKETS[c.bucket].label,
+          rows: [{ color: color, label: "Avg delay", value: c.avgDelay == null ? "no flights" : fmt1(c.avgDelay) + " min" }, { label: "Flights", value: fmtInt(c.n) }]
+        };
+      });
+      svg.appendChild(hitArea);
+    });
+
+    // legend gradient
+    var lgX = W - padR + 24, lgY = padT + 6, lgW = 14, lgH = innerH - 12;
+    var steps = currentTheme() === "dark" ? HEAT_DARK : HEAT_LIGHT;
+    var stepH = lgH / steps.length;
+    steps.slice().reverse().forEach(function (c, i) {
+      svg.appendChild(el("rect", { x: lgX, y: lgY + stepH * i, width: lgW, height: stepH + 0.5, fill: c }));
+    });
+    svg.appendChild(el("rect", { x: lgX, y: lgY, width: lgW, height: lgH, fill: "none", stroke: "var(--border)" }));
+    var hiLbl = el("text", { x: lgX + lgW + 6, y: lgY + 8, class: "axis-label" });
+    hiLbl.textContent = fmt1(hi) + " min";
+    svg.appendChild(hiLbl);
+    var loLbl = el("text", { x: lgX + lgW + 6, y: lgY + lgH, class: "axis-label" });
+    loLbl.textContent = fmt1(lo) + " min";
+    svg.appendChild(loLbl);
+    var midLbl = el("text", { x: lgX - 4, y: lgY - 6, class: "axis-label" });
+    midLbl.textContent = "Delay";
+    svg.appendChild(midLbl);
+  }
+
+  // ---------- routes table ----------
+  var routeSort = { key: "flights", dir: -1 };
+
+  function routesAgg(rows) {
+    var map = {};
+    rows.forEach(function (f) {
+      var key = AIRPORTS[f.origin] + "–" + AIRPORTS[f.dest];
+      if (!map[key]) map[key] = { route: key, flights: 0, delaySum: 0, onTimeN: 0, flownN: 0, distance: f.distance };
+      var r = map[key];
+      r.flights++;
+      if (!f.cancelled) {
+        r.delaySum += f.depDelay;
+        r.flownN++;
+        if (f.depDelay <= ON_TIME_MAX) r.onTimeN++;
+      }
+    });
+    return Object.keys(map).map(function (k) {
+      var r = map[k];
+      return {
+        route: r.route,
+        flights: r.flights,
+        avgDelay: r.flownN ? r.delaySum / r.flownN : 0,
+        onTime: r.flownN ? r.onTimeN / r.flownN : 0,
+        distance: r.distance
+      };
+    });
+  }
+
+  function renderRoutesTable(rows) {
+    var data = routesAgg(rows);
+    data.sort(function (a, b) {
+      var k = routeSort.key;
+      if (a[k] < b[k]) return -1 * routeSort.dir;
+      if (a[k] > b[k]) return 1 * routeSort.dir;
+      return 0;
+    });
+    data = data.slice(0, 10);
+    var tbody = document.querySelector("#routesTable tbody");
+    tbody.innerHTML = "";
+    data.forEach(function (r) {
+      var tr = document.createElement("tr");
+      var tds = [
+        { text: r.route, num: false },
+        { text: fmtInt(r.flights), num: true },
+        { text: fmt1(r.avgDelay), num: true },
+        { text: fmtPct(r.onTime), num: true },
+        { text: fmtInt(r.distance), num: true }
+      ];
+      tds.forEach(function (c) {
+        var td = document.createElement("td");
+        if (c.num) td.className = "num";
+        td.textContent = c.text;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    document.querySelectorAll("#routesTable th").forEach(function (th) {
+      var arrow = th.querySelector(".arrow");
+      if (!arrow) return;
+      arrow.textContent = th.dataset.key === routeSort.key ? (routeSort.dir === 1 ? "↑" : "↓") : "";
+    });
+  }
+
+  document.querySelectorAll("#routesTable th").forEach(function (th) {
+    th.addEventListener("click", function () {
+      var key = th.dataset.key;
+      if (routeSort.key === key) routeSort.dir *= -1;
+      else { routeSort.key = key; routeSort.dir = key === "route" ? 1 : -1; }
+      renderRoutesTable(applyFilters());
+    });
+  });
+
+  // ---------- stat tiles ----------
+  function sparkline(values) {
+    var svgEl = el("svg", { class: "spark", width: 84, height: 24, viewBox: "0 0 84 24" });
+    var max = Math.max.apply(null, values), min = Math.min.apply(null, values);
+    if (max === min) { max += 1; min -= 1; }
+    var pts = values.map(function (v, i) {
+      var x = 2 + (84 - 4) * i / (values.length - 1);
+      var y = 22 - 20 * (v - min) / (max - min);
+      return x + "," + y;
+    });
+    svgEl.appendChild(el("polyline", {
+      points: pts.join(" "), fill: "none", stroke: "var(--series-1)", "stroke-width": 1.6,
+      "stroke-linejoin": "round", "stroke-linecap": "round", opacity: 0.85
+    }));
+    var lastX = 2 + (84 - 4);
+    var lastY = 22 - 20 * (values[values.length - 1] - min) / (max - min);
+    svgEl.appendChild(el("circle", { cx: lastX, cy: lastY, r: 2.5, fill: "var(--series-1)" }));
+    return svgEl;
+  }
+
+  function renderTiles(filtered, monthly) {
+    var tilesEl = document.getElementById("tiles");
+    tilesEl.innerHTML = "";
+    var flown = filtered.filter(function (f) { return !f.cancelled; });
+    var onTime = flown.length ? flown.filter(function (f) { return f.depDelay <= ON_TIME_MAX; }).length / flown.length : 0;
+    var avgDelay = mean(flown.map(function (f) { return f.depDelay; }));
+    var cancelRate = filtered.length ? (filtered.length - flown.length) / filtered.length : 0;
+
+    var volumeTrend = monthly.map(function (m) { return m.volume; });
+    var onTimeTrend = monthly.map(function (m) { return m.onTime == null ? 0 : m.onTime; });
+
+    var specs = [
+      { label: "Total flights", value: fmtInt(filtered.length), trend: volumeTrend },
+      { label: "On-time rate", value: fmtPct(onTime), trend: onTimeTrend },
+      { label: "Avg departure delay", value: fmt1(avgDelay) + " min", trend: null },
+      { label: "Cancellation rate", value: fmtPct(cancelRate), trend: null }
+    ];
+
+    specs.forEach(function (s) {
+      var tile = document.createElement("div");
+      tile.className = "tile";
+      var label = document.createElement("div");
+      label.className = "label";
+      label.textContent = s.label;
+      tile.appendChild(label);
+      var row = document.createElement("div");
+      row.className = "row";
+      var val = document.createElement("div");
+      val.className = "value";
+      val.textContent = s.value;
+      row.appendChild(val);
+      if (s.trend) row.appendChild(sparkline(s.trend));
+      tile.appendChild(row);
+      tilesEl.appendChild(tile);
+    });
+  }
+
+  // ---------- legend (airline chart) ----------
+  function renderAirlineLegend() {
+    var wrap = document.querySelector("#chartAirline").parentElement;
+    var existing = wrap.querySelector(".legend");
+    if (existing) return; // static, build once
+    var legend = document.createElement("div");
+    legend.className = "legend";
+    AIRLINES.forEach(function (name, idx) {
+      var item = document.createElement("span");
+      item.className = "item";
+      var sw = document.createElement("span");
+      sw.className = "swatch";
+      sw.style.background = "var(" + SERIES_VARS[idx] + ")";
+      item.appendChild(sw);
+      var txt = document.createElement("span");
+      txt.textContent = name;
+      item.appendChild(txt);
+      legend.appendChild(item);
+    });
+    wrap.appendChild(legend);
+  }
+
+  // ---------- render orchestration ----------
+  function renderAll() {
+    var filtered = applyFilters();
+    var monthly = monthlyAgg(applyAirlineOnly());
+    var monthsToShow = QUARTERS[state.quarter] || [1,2,3,4,5,6,7,8,9,10,11,12];
+    var monthlyFiltered = monthlyAgg(filtered).filter(function (d) { return monthsToShow.indexOf(d.month) !== -1; });
+
+    document.getElementById("filterCount").textContent = fmtInt(filtered.length) + " flights in view";
+
+    renderTiles(filtered, monthly);
+    renderTrend(document.getElementById("chartTrend"), monthlyFiltered);
+    renderVolume(document.getElementById("chartVolume"), monthlyFiltered);
+
+    var allAirlineData = airlineAgg(applyAirlineOnlyQuarter());
+    renderAirlineBar(document.getElementById("chartAirline"), allAirlineData, state.airline === "all" ? null : +state.airline);
+    renderAirlineLegend();
+
+    renderDowBar(document.getElementById("chartDow"), dowAgg(filtered));
+    renderHeat(document.getElementById("chartHeat"), heatAgg(filtered));
+    renderRoutesTable(filtered);
+  }
+
+  // avg-delay-by-airline chart should respect the quarter filter but always show all carriers
+  function applyAirlineOnlyQuarter() {
+    var q = QUARTERS[state.quarter];
+    return FLIGHTS.filter(function (f) { return !q || q.indexOf(f.month) !== -1; });
+  }
+
+  // ---------- filter controls ----------
+  var airlineSelect = document.getElementById("airlineSelect");
+  var optAll = document.createElement("option");
+  optAll.value = "all"; optAll.textContent = "All carriers";
+  airlineSelect.appendChild(optAll);
+  AIRLINES.forEach(function (name, idx) {
+    var opt = document.createElement("option");
+    opt.value = String(idx); opt.textContent = name;
+    airlineSelect.appendChild(opt);
+  });
+  airlineSelect.addEventListener("change", function () {
+    state.airline = airlineSelect.value;
+    renderAll();
+  });
+
+  var quarterSeg = document.getElementById("quarterSeg");
+  [["all", "Full year"], ["Q1", "Q1"], ["Q2", "Q2"], ["Q3", "Q3"], ["Q4", "Q4"]].forEach(function (pair) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = pair[1];
+    btn.dataset.val = pair[0];
+    if (pair[0] === state.quarter) btn.classList.add("active");
+    btn.addEventListener("click", function () {
+      state.quarter = pair[0];
+      quarterSeg.querySelectorAll("button").forEach(function (b) { b.classList.toggle("active", b === btn); });
+      renderAll();
+    });
+    quarterSeg.appendChild(btn);
+  });
+
+  // ---------- theme toggle ----------
+  var themeToggle = document.getElementById("themeToggle");
+  var themeIcon = document.getElementById("themeIcon");
+  var themeLabel = document.getElementById("themeLabel");
+  var THEME_CYCLE = ["auto", "light", "dark"];
+  var THEME_ICONS = { auto: "☽", light: "☀", dark: "☾" };
+  var savedTheme = localStorage.getItem("fod-theme") || "auto";
+
+  function applyTheme(t) {
+    if (t === "auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", t);
+    themeIcon.textContent = THEME_ICONS[t];
+    themeLabel.textContent = t.charAt(0).toUpperCase() + t.slice(1);
+    localStorage.setItem("fod-theme", t);
+    // re-render charts that pick colors based on theme (heatmap legend/cells)
+    renderAll();
+  }
+  themeToggle.addEventListener("click", function () {
+    var next = THEME_CYCLE[(THEME_CYCLE.indexOf(savedTheme) + 1) % THEME_CYCLE.length];
+    savedTheme = next;
+    applyTheme(next);
+  });
+  applyTheme(savedTheme);
+
+  window.addEventListener("resize", function () { /* SVGs are viewBox-responsive; no-op */ });
+})();
+</script>
+</body>
+</html>
