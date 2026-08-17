@@ -1,0 +1,628 @@
+<title>Premier League Tracker</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --surface-1:      #fcfcfb;
+    --page-plane:     #f9f9f7;
+    --text-primary:   #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted:     #898781;
+    --grid-line:      #e1e0d9;
+    --axis-line:      #c3c2b7;
+    --border-hair:    rgba(11,11,11,0.10);
+    --good-text:      #006300;
+
+    --s1: #2a78d6; /* blue    */
+    --s2: #eb6834; /* orange  */
+    --s3: #1baf7a; /* aqua    */
+    --s4: #eda100; /* yellow  */
+    --s5: #e87ba4; /* magenta */
+    --s6: #008300; /* green   */
+    --s7: #4a3aa7; /* violet  */
+    --s8: #e34948; /* red     */
+
+    --div-pos: #2a78d6;
+    --div-neg: #e34948;
+    --div-mid: #f0efec;
+
+    --status-good: #0ca30c;
+    --status-critical: #d03b3b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --surface-1:      #1a1a19;
+      --page-plane:     #0d0d0d;
+      --text-primary:   #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted:     #898781;
+      --grid-line:      #2c2c2a;
+      --axis-line:      #383835;
+      --border-hair:    rgba(255,255,255,0.10);
+      --good-text:      #0ca30c;
+
+      --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+      --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
+
+      --div-pos: #3987e5;
+      --div-neg: #e66767;
+      --div-mid: #383835;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --surface-1:      #1a1a19;
+    --page-plane:     #0d0d0d;
+    --text-primary:   #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted:     #898781;
+    --grid-line:      #2c2c2a;
+    --axis-line:      #383835;
+    --border-hair:    rgba(255,255,255,0.10);
+    --good-text:      #0ca30c;
+
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+    --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
+
+    --div-pos: #3987e5;
+    --div-neg: #e66767;
+    --div-mid: #383835;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--page-plane);
+    color: var(--text-primary);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+
+  header.top { margin-bottom: 20px; }
+  header.top h1 { font-size: 22px; font-weight: 650; margin: 0 0 4px; letter-spacing: -0.01em; }
+  header.top p { margin: 0; color: var(--text-secondary); font-size: 13.5px; }
+  header.top a { color: var(--text-secondary); }
+
+  .filter-row {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin: 18px 0 20px;
+  }
+  .filter-row label { font-size: 12.5px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+  select.season-select {
+    font: inherit; font-size: 14px; font-weight: 600; color: var(--text-primary);
+    background: var(--surface-1); border: 1px solid var(--border-hair); border-radius: 8px;
+    padding: 7px 12px; cursor: pointer;
+  }
+
+  .kpi-row {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+    margin-bottom: 20px;
+  }
+  .tile {
+    background: var(--surface-1); border: 1px solid var(--border-hair); border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .tile .label { font-size: 12px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 6px; }
+  .tile .value { font-size: 24px; font-weight: 650; letter-spacing: -0.01em; }
+  .tile .sub { font-size: 12.5px; color: var(--text-secondary); margin-top: 3px; }
+
+  .grid-main { display: grid; grid-template-columns: 1.05fr 1fr; gap: 14px; align-items: start; }
+  @media (max-width: 900px) { .grid-main { grid-template-columns: 1fr; } .kpi-row { grid-template-columns: repeat(2, 1fr); } }
+
+  .card {
+    background: var(--surface-1); border: 1px solid var(--border-hair); border-radius: 12px;
+    padding: 16px 16px 14px;
+  }
+  .card h2 { font-size: 14.5px; font-weight: 650; margin: 0 0 2px; }
+  .card .card-sub { font-size: 12.5px; color: var(--text-muted); margin: 0 0 12px; }
+  .card + .card { margin-top: 14px; }
+
+  /* League table */
+  table.league { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.league th {
+    text-align: left; font-size: 11px; color: var(--text-muted); font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.03em; padding: 6px 8px; border-bottom: 1px solid var(--grid-line);
+  }
+  table.league th.num, table.league td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.league td { padding: 6px 8px; border-bottom: 1px solid var(--grid-line); }
+  table.league tr:last-child td { border-bottom: none; }
+  table.league td.pos { position: relative; padding-left: 14px; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+  table.league td.pos .bar { position: absolute; left: 0; top: 3px; bottom: 3px; width: 3px; border-radius: 2px; }
+  table.league td.team { font-weight: 600; }
+  table.league td.pts { font-weight: 650; }
+  table.league tr:hover td { background: color-mix(in srgb, var(--text-primary) 4%, transparent); }
+  .zone-tag {
+    display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.02em;
+    padding: 1px 5px; border-radius: 4px; margin-left: 6px; vertical-align: 1px;
+  }
+  .zone-ucl { color: var(--status-good); background: color-mix(in srgb, var(--status-good) 14%, transparent); }
+  .zone-rel { color: var(--status-critical); background: color-mix(in srgb, var(--status-critical) 14%, transparent); }
+  .legend-note { display: flex; gap: 14px; font-size: 11.5px; color: var(--text-muted); margin-top: 10px; flex-wrap: wrap; }
+  .legend-note .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: 1px; }
+
+  /* Team chips (legend / team picker) */
+  .chip-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .chip {
+    font-size: 12px; font-weight: 600; color: var(--text-secondary); background: var(--page-plane);
+    border: 1px solid var(--border-hair); border-radius: 999px; padding: 4px 10px 4px 8px;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px; user-select: none;
+  }
+  .chip .sw { width: 9px; height: 9px; border-radius: 50%; background: var(--text-muted); flex: none; }
+  .chip.on { color: var(--text-primary); border-color: var(--border-hair); background: color-mix(in srgb, var(--text-primary) 6%, var(--page-plane)); }
+  .chip.disabled { opacity: 0.35; cursor: not-allowed; }
+
+  svg { display: block; overflow: visible; }
+  .axis-label { font-size: 10.5px; fill: var(--text-muted); }
+  .grid-l { stroke: var(--grid-line); stroke-width: 1; }
+  .axis-l { stroke: var(--axis-line); stroke-width: 1; }
+
+  .crosshair { stroke: var(--axis-line); stroke-width: 1; pointer-events: none; }
+  .hover-cap { pointer-events: none; }
+
+  .tooltip {
+    position: absolute; pointer-events: none; z-index: 5;
+    background: var(--surface-1); border: 1px solid var(--border-hair); border-radius: 8px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.16);
+    padding: 8px 10px; font-size: 12px; min-width: 130px; opacity: 0; transition: opacity 0.08s;
+  }
+  .tooltip.show { opacity: 1; }
+  .tooltip .tt-head { font-size: 11px; color: var(--text-muted); font-weight: 600; margin-bottom: 5px; }
+  .tooltip .tt-row { display: flex; align-items: center; gap: 6px; justify-content: space-between; padding: 1px 0; }
+  .tooltip .tt-row .key { display: flex; align-items: center; gap: 5px; color: var(--text-secondary); }
+  .tooltip .tt-row .key .line { width: 10px; height: 2px; border-radius: 1px; }
+  .tooltip .tt-row .val { font-weight: 650; font-variant-numeric: tabular-nums; }
+
+  .bar-tt { font-weight: 600; }
+
+  details.table-toggle { margin-top: 10px; }
+  details.table-toggle summary {
+    font-size: 12px; color: var(--text-secondary); cursor: pointer; font-weight: 600;
+    list-style: none;
+  }
+  details.table-toggle summary::-webkit-details-marker { display: none; }
+  details.table-toggle summary::before { content: "▸ "; }
+  details.table-toggle[open] summary::before { content: "▾ "; }
+  .mini-table-wrap { max-height: 220px; overflow: auto; margin-top: 8px; border-top: 1px solid var(--grid-line); }
+  table.mini { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  table.mini th { position: sticky; top: 0; background: var(--surface-1); text-align: right; padding: 5px 6px; color: var(--text-muted); font-weight: 600; border-bottom: 1px solid var(--grid-line); }
+  table.mini th:first-child, table.mini td:first-child { text-align: left; }
+  table.mini td { text-align: right; padding: 4px 6px; font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--grid-line); }
+
+  footer.credit { margin-top: 22px; font-size: 12px; color: var(--text-muted); text-align: center; }
+  footer.credit a { color: var(--text-muted); }
+</style>
+
+<div class="viz-root">
+<div class="wrap">
+
+  <header class="top">
+    <h1>⚽ Premier League Tracker</h1>
+    <p>League table, points race, and goal difference — built by a simple extract → transform → load pipeline from free, open match data.</p>
+  </header>
+
+  <div class="filter-row">
+    <label for="season">Season</label>
+    <select id="season" class="season-select"></select>
+  </div>
+
+  <div class="kpi-row" id="kpiRow"></div>
+
+  <div class="grid-main">
+    <div class="card">
+      <h2 id="tableTitle">League table</h2>
+      <p class="card-sub">Sorted by points, goal difference, goals scored.</p>
+      <table class="league">
+        <thead>
+          <tr>
+            <th>#</th><th>Team</th>
+            <th class="num">P</th><th class="num">W</th><th class="num">D</th><th class="num">L</th>
+            <th class="num">GF</th><th class="num">GA</th><th class="num">GD</th><th class="num">Pts</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+      <div class="legend-note">
+        <span><span class="dot" style="background:var(--status-good)"></span>Champions League qualification (top 4)</span>
+        <span><span class="dot" style="background:var(--status-critical)"></span>Relegation zone (bottom 3)</span>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>Points race</h2>
+        <p class="card-sub">Cumulative points after each matchday. Click a team to add or remove it (up to 8).</p>
+        <div class="chip-row" id="teamChips"></div>
+        <div style="position:relative">
+          <svg id="lineChart" width="100%" viewBox="0 0 560 260" preserveAspectRatio="xMinYMin meet"></svg>
+          <div class="tooltip" id="lineTooltip"></div>
+        </div>
+        <details class="table-toggle">
+          <summary>View data table</summary>
+          <div class="mini-table-wrap"><table class="mini" id="lineTable"></table></div>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2>Goal difference by team</h2>
+        <p class="card-sub">Goals scored minus goals conceded across the season.</p>
+        <div class="legend-note" style="margin:0 0 10px">
+          <span><span class="dot" style="background:var(--div-pos)"></span>Positive goal difference</span>
+          <span><span class="dot" style="background:var(--div-neg)"></span>Negative goal difference</span>
+        </div>
+        <div style="position:relative">
+          <svg id="barChart" width="100%" viewBox="0 0 560 460" preserveAspectRatio="xMinYMin meet"></svg>
+          <div class="tooltip" id="barTooltip"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="credit">
+    Data: <a href="https://github.com/openfootball/football.json" target="_blank" rel="noopener">openfootball/football.json</a> (free, open, no API key) · generated by the ETL pipeline in <code>premier-league-etl/</code>
+  </footer>
+
+</div>
+</div>
+
+<script>
+const DATA = /*__DATA__*/;
+const SLOTS = ['--s1','--s2','--s3','--s4','--s5','--s6','--s7','--s8'];
+const root = document.documentElement;
+
+function cssVar(name) {
+  return getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(name).trim();
+}
+
+function fmt(n) { return n.toLocaleString('en-US'); }
+
+let state = {
+  season: DATA.seasons[DATA.seasons.length - 1],
+  selectedTeams: [],
+};
+
+function defaultTeams(season) {
+  const st = DATA.standings[season];
+  return st.slice(0, 6).map(r => r.team);
+}
+
+function init() {
+  const seasonSel = document.getElementById('season');
+  DATA.seasons.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s; opt.textContent = s;
+    seasonSel.appendChild(opt);
+  });
+  seasonSel.value = state.season;
+  seasonSel.addEventListener('change', () => {
+    state.season = seasonSel.value;
+    state.selectedTeams = defaultTeams(state.season);
+    renderAll();
+  });
+
+  state.selectedTeams = defaultTeams(state.season);
+  renderAll();
+}
+
+function renderAll() {
+  document.getElementById('lineTooltip').classList.remove('show');
+  document.getElementById('barTooltip').classList.remove('show');
+  renderKPIs();
+  renderTable();
+  renderChips();
+  renderLineChart();
+  renderBarChart();
+}
+
+/* ---------------- KPI tiles ---------------- */
+function renderKPIs() {
+  const k = DATA.kpis[state.season];
+  const row = document.getElementById('kpiRow');
+  row.textContent = '';
+  const tiles = [
+    { label: 'Champion', value: k.champion, sub: `${k.championPoints} points` },
+    { label: 'Goals scored', value: fmt(k.totalGoals), sub: `${k.matchesPlayed} matches played` },
+    { label: 'Avg goals / match', value: k.avgGoals.toFixed(2), sub: 'across the season' },
+    { label: 'Highest-scoring match', value: k.biggestScoreline, sub: '' },
+  ];
+  tiles.forEach(t => {
+    const div = document.createElement('div');
+    div.className = 'tile';
+    const l = document.createElement('div'); l.className = 'label'; l.textContent = t.label;
+    const v = document.createElement('div'); v.className = 'value'; v.textContent = t.value;
+    div.appendChild(l); div.appendChild(v);
+    if (t.sub) { const s = document.createElement('div'); s.className = 'sub'; s.textContent = t.sub; div.appendChild(s); }
+    row.appendChild(div);
+  });
+}
+
+/* ---------------- League table ---------------- */
+function renderTable() {
+  document.getElementById('tableTitle').textContent = `League table — ${state.season}`;
+  const rows = DATA.standings[state.season];
+  const tbody = document.getElementById('tableBody');
+  tbody.textContent = '';
+  rows.forEach(r => {
+    const tr = document.createElement('tr');
+
+    const posTd = document.createElement('td'); posTd.className = 'pos';
+    const bar = document.createElement('span'); bar.className = 'bar';
+    if (r.position <= 4) bar.style.background = 'var(--status-good)';
+    else if (r.position >= 18) bar.style.background = 'var(--status-critical)';
+    else bar.style.background = 'transparent';
+    posTd.appendChild(bar);
+    posTd.appendChild(document.createTextNode(r.position));
+    tr.appendChild(posTd);
+
+    const teamTd = document.createElement('td'); teamTd.className = 'team';
+    teamTd.appendChild(document.createTextNode(r.team));
+    if (r.position <= 4) {
+      const tag = document.createElement('span'); tag.className = 'zone-tag zone-ucl'; tag.textContent = 'UCL';
+      teamTd.appendChild(tag);
+    } else if (r.position >= 18) {
+      const tag = document.createElement('span'); tag.className = 'zone-tag zone-rel'; tag.textContent = 'REL';
+      teamTd.appendChild(tag);
+    }
+    tr.appendChild(teamTd);
+
+    ['played','won','drawn','lost','goals_for','goals_against','goal_diff','points'].forEach(key => {
+      const td = document.createElement('td'); td.className = 'num' + (key === 'points' ? ' pts' : '');
+      let val = r[key];
+      if (key === 'goal_diff' && val > 0) val = '+' + val;
+      td.textContent = val;
+      tr.appendChild(td);
+    });
+
+    tbody.appendChild(tr);
+  });
+}
+
+/* ---------------- Team chips ---------------- */
+function renderChips() {
+  const teams = DATA.standings[state.season].map(r => r.team);
+  const wrap = document.getElementById('teamChips');
+  wrap.textContent = '';
+  teams.forEach(team => {
+    const on = state.selectedTeams.includes(team);
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'chip' + (on ? ' on' : '');
+    const sw = document.createElement('span'); sw.className = 'sw';
+    if (on) sw.style.background = `var(${SLOTS[state.selectedTeams.indexOf(team) % SLOTS.length]})`;
+    chip.appendChild(sw);
+    chip.appendChild(document.createTextNode(team));
+    chip.addEventListener('click', () => {
+      const idx = state.selectedTeams.indexOf(team);
+      if (idx >= 0) {
+        state.selectedTeams.splice(idx, 1);
+      } else {
+        if (state.selectedTeams.length >= 8) return;
+        state.selectedTeams.push(team);
+      }
+      document.getElementById('lineTooltip').classList.remove('show');
+      renderChips();
+      renderLineChart();
+    });
+    wrap.appendChild(chip);
+  });
+}
+
+/* ---------------- Points race line chart ---------------- */
+function renderLineChart() {
+  const svg = document.getElementById('lineChart');
+  svg.textContent = '';
+  const W = 560, H = 260, M = { l: 30, r: 14, t: 10, b: 26 };
+  const plotW = W - M.l - M.r, plotH = H - M.t - M.b;
+
+  const prog = DATA.progression[state.season];
+  const teams = state.selectedTeams.filter(t => prog[t]);
+  if (teams.length === 0) return;
+
+  const maxMd = Math.max(...teams.map(t => Math.max(...prog[t].map(d => d[0]))));
+  const maxPts = Math.max(6, ...teams.map(t => Math.max(...prog[t].map(d => d[1]))));
+  const yMax = Math.ceil(maxPts / 10) * 10;
+
+  const x = md => M.l + (plotW * (md - 1)) / Math.max(1, maxMd - 1);
+  const y = pts => M.t + plotH - (plotH * pts) / yMax;
+
+  const svgns = 'http://www.w3.org/2000/svg';
+  const mk = (tag, attrs) => {
+    const el = document.createElementNS(svgns, tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  };
+
+  // gridlines (y)
+  const steps = 5;
+  for (let i = 0; i <= steps; i++) {
+    const val = Math.round((yMax / steps) * i);
+    const gy = y(val);
+    svg.appendChild(mk('line', { x1: M.l, x2: W - M.r, y1: gy, y2: gy, class: 'grid-l' }));
+    const lbl = mk('text', { x: 4, y: gy + 3, class: 'axis-label' });
+    lbl.textContent = val;
+    svg.appendChild(lbl);
+  }
+  // x axis ticks
+  [1, 10, 20, 30, maxMd].forEach(md => {
+    const gx = x(md);
+    const lbl = mk('text', { x: gx, y: H - 6, class: 'axis-label', 'text-anchor': 'middle' });
+    lbl.textContent = 'MD ' + md;
+    svg.appendChild(lbl);
+  });
+  svg.appendChild(mk('line', { x1: M.l, x2: W - M.r, y1: M.t + plotH, y2: M.t + plotH, class: 'axis-l' }));
+
+  const colorOf = team => `var(${SLOTS[teams.indexOf(team) % SLOTS.length]})`;
+
+  const seriesPoints = {};
+  teams.forEach(team => {
+    const pts = prog[team].map(([md, cp]) => [x(md), y(cp), md, cp]);
+    seriesPoints[team] = pts;
+    const d = pts.map((p, i) => (i === 0 ? 'M' : 'L') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+    svg.appendChild(mk('path', { d, fill: 'none', stroke: colorOf(team), 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+
+    const last = pts[pts.length - 1];
+    const dot = mk('circle', { cx: last[0], cy: last[1], r: 4, fill: colorOf(team), stroke: cssVar('--surface-1'), 'stroke-width': 2 });
+    svg.appendChild(dot);
+  });
+
+  // end labels for up to 4 series to avoid clutter (rule: direct-label sparingly)
+  if (teams.length <= 4) {
+    teams.forEach(team => {
+      const pts = seriesPoints[team];
+      const last = pts[pts.length - 1];
+      const lbl = mk('text', { x: last[0] + 6, y: last[1] + 3, class: 'axis-label', fill: colorOf(team) });
+      lbl.setAttribute('font-weight', '600');
+      lbl.textContent = team;
+      svg.appendChild(lbl);
+    });
+  }
+
+  // hover layer: crosshair + tooltip, snapped to nearest matchday
+  const hoverRect = mk('rect', { x: M.l, y: M.t, width: plotW, height: plotH, fill: 'transparent' });
+  const crosshair = mk('line', { class: 'crosshair', y1: M.t, y2: M.t + plotH, x1: -100, x2: -100 });
+  svg.appendChild(crosshair);
+  svg.appendChild(hoverRect);
+
+  const tooltip = document.getElementById('lineTooltip');
+  const wrapEl = svg.parentElement;
+
+  hoverRect.addEventListener('pointermove', ev => {
+    const rect = svg.getBoundingClientRect();
+    const scale = W / rect.width;
+    const px = (ev.clientX - rect.left) * scale;
+    const md = Math.max(1, Math.min(maxMd, Math.round(((px - M.l) / plotW) * (maxMd - 1) + 1)));
+    const gx = x(md);
+    crosshair.setAttribute('x1', gx); crosshair.setAttribute('x2', gx);
+
+    const rows = teams
+      .map(team => {
+        const rec = prog[team].find(d => d[0] === md);
+        return rec ? { team, pts: rec[1] } : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.pts - a.pts);
+
+    tooltip.textContent = '';
+    const head = document.createElement('div'); head.className = 'tt-head'; head.textContent = 'Matchday ' + md;
+    tooltip.appendChild(head);
+    rows.forEach(r => {
+      const row = document.createElement('div'); row.className = 'tt-row';
+      const key = document.createElement('span'); key.className = 'key';
+      const line = document.createElement('span'); line.className = 'line'; line.style.background = colorOf(r.team);
+      key.appendChild(line); key.appendChild(document.createTextNode(r.team));
+      const val = document.createElement('span'); val.className = 'val'; val.textContent = r.pts;
+      row.appendChild(key); row.appendChild(val);
+      tooltip.appendChild(row);
+    });
+
+    const wrapRect = wrapEl.getBoundingClientRect();
+    tooltip.style.left = Math.min(wrapRect.width - 150, Math.max(0, (gx / W) * wrapRect.width + 8)) + 'px';
+    tooltip.style.top = '4px';
+    tooltip.classList.add('show');
+  });
+  hoverRect.addEventListener('pointerleave', () => {
+    tooltip.classList.remove('show');
+    crosshair.setAttribute('x1', -100); crosshair.setAttribute('x2', -100);
+  });
+
+  renderLineTable(teams, prog, maxMd);
+}
+
+function renderLineTable(teams, prog, maxMd) {
+  const table = document.getElementById('lineTable');
+  table.textContent = '';
+  const thead = document.createElement('thead');
+  const htr = document.createElement('tr');
+  const h0 = document.createElement('th'); h0.textContent = 'Matchday'; htr.appendChild(h0);
+  teams.forEach(t => { const th = document.createElement('th'); th.textContent = t; htr.appendChild(th); });
+  thead.appendChild(htr);
+  table.appendChild(thead);
+
+  const tbody = document.createElement('tbody');
+  const checkpoints = [10, 20, 30, maxMd].filter((v, i, a) => a.indexOf(v) === i && v <= maxMd);
+  checkpoints.forEach(md => {
+    const tr = document.createElement('tr');
+    const td0 = document.createElement('td'); td0.textContent = 'MD ' + md; tr.appendChild(td0);
+    teams.forEach(team => {
+      const rec = prog[team].find(d => d[0] === md);
+      const td = document.createElement('td'); td.textContent = rec ? rec[1] : '—'; tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+}
+
+/* ---------------- Goal difference diverging bar chart ---------------- */
+function renderBarChart() {
+  const svg = document.getElementById('barChart');
+  svg.textContent = '';
+  const rows = DATA.standings[state.season].slice().sort((a, b) => a.position - b.position);
+  const W = 560, rowH = 20, gap = 2;
+  const M = { l: 90, r: 46, t: 8, b: 8 };
+  const H = M.t + M.b + rows.length * (rowH + gap);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+  const plotW = W - M.l - M.r;
+  const maxAbs = Math.max(10, ...rows.map(r => Math.abs(r.goal_diff)));
+  const midX = M.l + plotW / 2;
+  const scale = (plotW / 2) / maxAbs;
+
+  const svgns = 'http://www.w3.org/2000/svg';
+  const mk = (tag, attrs) => {
+    const el = document.createElementNS(svgns, tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  };
+
+  svg.appendChild(mk('line', { x1: midX, x2: midX, y1: M.t, y2: H - M.b, class: 'axis-l' }));
+
+  const tooltip = document.getElementById('barTooltip');
+  const wrapEl = svg.parentElement;
+
+  rows.forEach((r, i) => {
+    const cy = M.t + i * (rowH + gap);
+    const label = mk('text', { x: M.l - 8, y: cy + rowH / 2 + 4, 'text-anchor': 'end', class: 'axis-label' });
+    label.setAttribute('font-weight', '600');
+    label.textContent = r.team;
+    svg.appendChild(label);
+
+    const w = Math.abs(r.goal_diff) * scale;
+    const barX = r.goal_diff >= 0 ? midX : midX - w;
+    const color = r.goal_diff >= 0 ? 'var(--div-pos)' : 'var(--div-neg)';
+    const bar = mk('rect', {
+      x: barX, y: cy + 2, width: Math.max(w, 1.5), height: rowH - 4, rx: 3, fill: color,
+    });
+    svg.appendChild(bar);
+
+    const valX = r.goal_diff >= 0 ? barX + w + 6 : barX - 6;
+    const valLbl = mk('text', {
+      x: valX, y: cy + rowH / 2 + 4, class: 'axis-label',
+      'text-anchor': r.goal_diff >= 0 ? 'start' : 'end',
+    });
+    valLbl.textContent = (r.goal_diff > 0 ? '+' : '') + r.goal_diff;
+    svg.appendChild(valLbl);
+
+    const hit = mk('rect', { x: M.l, y: cy, width: plotW, height: rowH + gap, fill: 'transparent' });
+    hit.addEventListener('pointermove', ev => {
+      tooltip.textContent = '';
+      const head = document.createElement('div'); head.className = 'tt-head bar-tt'; head.textContent = r.team;
+      tooltip.appendChild(head);
+      [['Goals for', r.goals_for], ['Goals against', r.goals_against], ['Goal difference', (r.goal_diff > 0 ? '+' : '') + r.goal_diff], ['Points', r.points]].forEach(([k, v]) => {
+        const row = document.createElement('div'); row.className = 'tt-row';
+        const key = document.createElement('span'); key.className = 'key'; key.style.color = 'var(--text-secondary)'; key.textContent = k;
+        const val = document.createElement('span'); val.className = 'val'; val.textContent = v;
+        row.appendChild(key); row.appendChild(val);
+        tooltip.appendChild(row);
+      });
+      const wrapRect = wrapEl.getBoundingClientRect();
+      const relY = (cy / H) * wrapRect.height;
+      tooltip.style.left = '8px';
+      tooltip.style.top = Math.max(0, relY - 4) + 'px';
+      tooltip.classList.add('show');
+    });
+    hit.addEventListener('pointerleave', () => tooltip.classList.remove('show'));
+    svg.appendChild(hit);
+  });
+}
+
+init();
+</script>
