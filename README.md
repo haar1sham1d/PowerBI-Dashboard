@@ -1,13 +1,16 @@
-Power BI dashboard projects
+# Data Analytics Portfolio
 
-This repo was made to hold all my Power BI/data projects in one place.
-
-To access the `.pbix` dashboards, download and open in Power BI.
+A collection of data projects — Power BI dashboards and a Python ETL
+pipeline — showing data modeling, DAX, and end-to-end pipeline work.
 
 ## Projects
 
-- **[`premier-league-etl/`](premier-league-etl/)** — a free, simple ETL pipeline
-  that pulls real Premier League results from a public dataset, cleans them
-  into league-table/points/goals data, and loads it into CSV + SQLite ready
-  for Power BI or Tableau. Includes step-by-step build instructions for both,
-  plus a ready-to-view HTML dashboard.
+| Project | What it shows | Stack |
+|---|---|---|
+| [`premier-league-etl/`](premier-league-etl/) | A free, from-scratch ETL pipeline (extract → transform → load) turning real Premier League results into clean CSV/SQLite data, with build instructions for a Power BI or Tableau dashboard and a ready-to-view interactive HTML version. | Python, pandas, SQLite, Power BI / Tableau |
+| [`retail-sales-dashboard/`](retail-sales-dashboard/) | A Power BI report analyzing orders and profitability — KPI cards, a sales map, and category/payment-mode breakdowns, backed by DAX measures. | Power BI, DAX |
+| [`flight-delay-dashboard/`](flight-delay-dashboard/) | A two-page Power BI report on flight on-time performance — delay/cancellation rates by airline, airport, day, and month. | Power BI, DAX |
+
+## Opening the `.pbix` files
+
+Download the file and open it in [Power BI Desktop](https://www.microsoft.com/en-us/power-platform/products/power-bi/desktop) (free). Each project folder has its own README with the data model, measures, and visuals used.
