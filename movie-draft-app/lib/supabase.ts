@@ -1,8 +1,13 @@
 import { createClient } from '@supabase/supabase-js'
 import { Category } from './draft'
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+// Fall back to a syntactically-valid placeholder so the client can be
+// constructed (and the app can render) even before real Supabase
+// credentials are wired up in the deployment's env vars. Any actual
+// request will fail and surface through the existing error-handling UI
+// rather than crashing the page outright.
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co'
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-anon-key'
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey)
 
